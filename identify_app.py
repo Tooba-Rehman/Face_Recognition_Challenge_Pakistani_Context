@@ -1,5 +1,4 @@
 import gradio as gr
-import cv2
 import numpy as np
 import pickle
 from insightface.app import FaceAnalysis
@@ -29,7 +28,8 @@ for person, embs in gallery_emb.items():
 gallery_vectors = np.array(gallery_vectors)
 print(f"Gallery loaded with {len(gallery_names)} people")
 
-THRESHOLD = 0.17
+# Threshold from previous evaluation
+THRESHOLD = 0.25   # Slightly higher for better Unknown rejection
 
 def get_embedding(img):
     if img is None:
@@ -48,7 +48,7 @@ def identify_face(image):
     if query_emb is None:
         return "❌ No face detected in the image.", ""
 
-    # Calculate similarities
+    # Calculate similarities with all gallery people
     similarities = cosine_similarity([query_emb], gallery_vectors)[0]
     
     # Get top 5
@@ -63,10 +63,11 @@ def identify_face(image):
     best_name = gallery_names[top_indices[0]]
     best_score = similarities[top_indices[0]]
 
+    # Proper Unknown handling
     if best_score >= THRESHOLD:
         main_result = f"✅ **Identified as: {best_name}**\n\nSimilarity Score: **{best_score:.4f}**"
     else:
-        main_result = f"❌ **No confident match found**\n\nClosest match: {best_name} ({best_score:.4f})"
+        main_result = f"❌ **Unknown Person**\n\nNo confident match found in the database.\nClosest match: {best_name} ({best_score:.4f})"
 
     top5_text = "\n".join(results)
     return main_result, top5_text
@@ -75,7 +76,7 @@ def identify_face(image):
 with gr.Blocks(title="Pakistani Face Recognition - Identification") as demo:
     gr.Markdown("# 🇵🇰 Pakistani Face Recognition System")
     gr.Markdown("### TechFest Face Recognition Challenge | 1:N Identification")
-    gr.Markdown("Upload a face image. The system will search the database and find the matching person.")
+    gr.Markdown("Upload a face image. The system will search the database and return the matching person or mark it as Unknown.")
 
     with gr.Row():
         input_image = gr.Image(type="numpy", label="Query Image")
